@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Color
@@ -157,6 +158,9 @@ object TcpSyncManager {
             while (!Thread.currentThread().isInterrupted) {
                 val line = reader.readLine() ?: break
                 if (line.trim() == MSG_TAP) {
+                    // Trigger notification for Samsung Modes & Routines
+                    FloatingDotService.instance?.triggerRoutineNotification()
+                    // Also keep accessibility tap as backup
                     RemoteClickAccessibilityService.instance?.performDotTap()
                 }
             }
@@ -198,7 +202,9 @@ class FloatingDotService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "manga_sync_overlay_channel"
+        private const val TRIGGER_CHANNEL_ID = "manga_sync_trigger_channel"
         private const val NOTIFICATION_ID = 101
+        private const val TRIGGER_NOTIFICATION_ID = 202
 
         @Volatile
         var instance: FloatingDotService? = null
@@ -208,6 +214,7 @@ class FloatingDotService : Service() {
     private var windowManager: WindowManager? = null
     private var dotView: View? = null
     private var layoutParams: WindowManager.LayoutParams? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate() {
         super.onCreate()
@@ -232,7 +239,7 @@ class FloatingDotService : Service() {
         dotView?.let { view ->
             if (view.isAttachedToWindow) {
                 try {
-                    windowManager?.removeView(view)
+                    windowManager?.removeViewImmediate(view)
                 } catch (_: Exception) {
                 }
             }
@@ -244,13 +251,26 @@ class FloatingDotService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun startAsForeground() {
+        val nm = getSystemService(NotificationManager::class.java)
+
         val channel = NotificationChannel(
             CHANNEL_ID,
             "MangaSync Floating Dot",
             NotificationManager.IMPORTANCE_LOW
         )
-        val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(channel)
+
+        // Default importance channel (silent, no sound/vibration) so Samsung Routines detects it immediately
+        val triggerChannel = NotificationChannel(
+            TRIGGER_CHANNEL_ID,
+            "MangaSync Routine Trigger",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+        }
+        nm.createNotificationChannel(triggerChannel)
 
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("MangaSync Active")
@@ -267,6 +287,28 @@ class FloatingDotService : Service() {
             )
         } else {
             startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    fun triggerRoutineNotification() {
+        mainHandler.post {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val triggerNotif = Notification.Builder(this, TRIGGER_CHANNEL_ID)
+                .setContentTitle("MangaSync")
+                .setContentText("NEXT_PAGE")
+                .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+                .setAutoCancel(true)
+                .build()
+
+            nm.notify(TRIGGER_NOTIFICATION_ID, triggerNotif)
+
+            // Auto-dismiss notification after 400ms so notification panel stays clean
+            mainHandler.postDelayed({
+                try {
+                    nm.cancel(TRIGGER_NOTIFICATION_ID)
+                } catch (_: Exception) {
+                }
+            }, 400L)
         }
     }
 
@@ -355,7 +397,7 @@ class FloatingDotService : Service() {
 
     fun getDotCenterOnScreen(): Pair<Float, Float>? {
         val view = dotView ?: return null
-        if (!view.isAttachedToWindow || view.visibility != View.VISIBLE) return null
+        if (!view.isAttachedToWindow) return null
         val location = IntArray(2)
         view.getLocationOnScreen(location)
         val centerX = location[0] + view.width / 2f
@@ -363,9 +405,17 @@ class FloatingDotService : Service() {
         return Pair(centerX, centerY)
     }
 
-    fun setDotVisibleForTap(visible: Boolean) {
+    fun detachDotTemporarily(detach: Boolean) {
         val view = dotView ?: return
-        if (!view.isAttachedToWindow) return
-        view.visibility = if (visible) View.VISIBLE else View.GONE
+        val params = layoutParams ?: return
+        val wm = windowManager ?: return
+        try {
+            if (detach && view.isAttachedToWindow) {
+                wm.removeViewImmediate(view)
+            } else if (!detach && !view.isAttachedToWindow) {
+                wm.addView(view, params)
+            }
+        } catch (_: Exception) {
+        }
     }
 }
