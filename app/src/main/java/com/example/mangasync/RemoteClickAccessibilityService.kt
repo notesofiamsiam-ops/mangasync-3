@@ -41,11 +41,9 @@ class RemoteClickAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // No event inspection needed
     }
 
     override fun onInterrupt() {
-        // No-op
     }
 
     override fun onDestroy() {
@@ -63,16 +61,14 @@ class RemoteClickAccessibilityService : AccessibilityService() {
             pendingGestureRunnable?.let { mainHandler.removeCallbacks(it) }
             pendingRestoreRunnable?.let { mainHandler.removeCallbacks(it) }
 
-            // 1. Make the floating dot completely pass-through for touches
-            dotService.setDotTouchable(false)
+            dotService.setDotVisibleForTap(false)
 
-            // 2. Wait 90ms so Android WindowManager finishes updating the flag, then tap
             val gestureRunnable = Runnable {
                 val path = Path().apply {
                     moveTo(center.first, center.second)
-                    lineTo(center.first + 1f, center.second)
+                    lineTo(center.first + 2f, center.second + 2f)
                 }
-                val stroke = GestureDescription.StrokeDescription(path, 0L, 80L)
+                val stroke = GestureDescription.StrokeDescription(path, 0L, 100L)
                 val gesture = GestureDescription.Builder()
                     .addStroke(stroke)
                     .build()
@@ -80,11 +76,10 @@ class RemoteClickAccessibilityService : AccessibilityService() {
                 dispatchGesture(gesture, null, null)
             }
             pendingGestureRunnable = gestureRunnable
-            mainHandler.postDelayed(gestureRunnable, 90L)
+            mainHandler.postDelayed(gestureRunnable, 60L)
 
-            // 3. Restore touchable state after 250ms
             val restoreRunnable = Runnable {
-                FloatingDotService.instance?.setDotTouchable(true)
+                FloatingDotService.instance?.setDotVisibleForTap(true)
             }
             pendingRestoreRunnable = restoreRunnable
             mainHandler.postDelayed(restoreRunnable, 250L)
