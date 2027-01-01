@@ -351,14 +351,13 @@ class FloatingDotService : Service() {
         wm.addView(view, params)
         dotView = view
         layoutParams = params
-    }
-
-    fun getDotCenterOnScreen(): Pair<Float, Float>? {
+        fun getDotCenterOnScreen(): Pair<Float, Float>? {
         val view = dotView ?: return null
-        val params = layoutParams ?: return null
-        if (!view.isAttachedToWindow) return null
-        val centerX = params.x + params.width / 2f
-        val centerY = params.y + params.height / 2f
+        if (!view.isAttachedToWindow || view.visibility != View.VISIBLE) return null
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        val centerX = location[0] + view.width / 2f
+        val centerY = location[1] + view.height / 2f
         return Pair(centerX, centerY)
     }
 
