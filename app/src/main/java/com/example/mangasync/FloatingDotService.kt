@@ -92,7 +92,6 @@ object TcpSyncManager {
                 notifyStatus(false, "Listening on port $PORT (Waiting for client...)")
 
                 val client = srv.accept()
-                // Close server socket once one client connects
                 try {
                     srv.close()
                 } catch (_: Exception) {
@@ -281,8 +280,8 @@ class FloatingDotService : Service() {
 
         val dotBackground = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(Color.argb(115, 33, 150, 243)) // Semi-transparent blue
-            setStroke(borderPx, Color.argb(230, 255, 255, 255)) // White border
+            setColor(Color.argb(115, 33, 150, 243))
+            setStroke(borderPx, Color.argb(230, 255, 255, 255))
         }
 
         val view = View(this).apply {
@@ -339,9 +338,7 @@ class FloatingDotService : Service() {
 
                     MotionEvent.ACTION_UP -> {
                         if (!isDragging) {
-                            // a) Send TAP over active TCP socket to connected phone
                             TcpSyncManager.sendTap()
-                            // b) Trigger local click underneath this dot's position
                             RemoteClickAccessibilityService.instance?.performDotTap()
                         }
                         return true
@@ -358,15 +355,14 @@ class FloatingDotService : Service() {
 
     fun getDotCenterOnScreen(): Pair<Float, Float>? {
         val view = dotView ?: return null
-        if (!view.isAttachedToWindow || view.width == 0 || view.height == 0) return null
-        val location = IntArray(2)
-        view.getLocationOnScreen(location)
-        val centerX = location[0] + view.width / 2f
-        val centerY = location[1] + view.height / 2f
+        val params = layoutParams ?: return null
+        if (!view.isAttachedToWindow) return null
+        val centerX = params.x + params.width / 2f
+        val centerY = params.y + params.height / 2f
         return Pair(centerX, centerY)
     }
 
-        fun setDotVisibleForTap(visible: Boolean) {
+    fun setDotVisibleForTap(visible: Boolean) {
         val view = dotView ?: return
         if (!view.isAttachedToWindow) return
         view.visibility = if (visible) View.VISIBLE else View.GONE
