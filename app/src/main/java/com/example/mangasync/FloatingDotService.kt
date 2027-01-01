@@ -158,9 +158,7 @@ object TcpSyncManager {
             while (!Thread.currentThread().isInterrupted) {
                 val line = reader.readLine() ?: break
                 if (line.trim() == MSG_TAP) {
-                    // Trigger notification for Samsung Modes & Routines
                     FloatingDotService.instance?.triggerRoutineNotification()
-                    // Also keep accessibility tap as backup
                     RemoteClickAccessibilityService.instance?.performDotTap()
                 }
             }
@@ -260,7 +258,6 @@ class FloatingDotService : Service() {
         )
         nm.createNotificationChannel(channel)
 
-        // Default importance channel (silent, no sound/vibration) so Samsung Routines detects it immediately
         val triggerChannel = NotificationChannel(
             TRIGGER_CHANNEL_ID,
             "MangaSync Routine Trigger",
@@ -302,7 +299,6 @@ class FloatingDotService : Service() {
 
             nm.notify(TRIGGER_NOTIFICATION_ID, triggerNotif)
 
-            // Auto-dismiss notification after 400ms so notification panel stays clean
             mainHandler.postDelayed({
                 try {
                     nm.cancel(TRIGGER_NOTIFICATION_ID)
