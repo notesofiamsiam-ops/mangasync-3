@@ -53,24 +53,22 @@ class RemoteClickAccessibilityService : AccessibilityService() {
         instance = null
     }
 
-        fun performDotTap() {
+    fun performDotTap() {
         mainHandler.post {
             val dotService = FloatingDotService.instance ?: return@post
-            // 1. Get exact screen coordinates BEFORE hiding the dot
             val center = dotService.getDotCenterOnScreen() ?: return@post
 
             pendingGestureRunnable?.let { mainHandler.removeCallbacks(it) }
             pendingRestoreRunnable?.let { mainHandler.removeCallbacks(it) }
 
-            // 2. Hide the dot so it doesn't block the touch
-            dotService.setDotVisibleForTap(false)
+            dotService.detachDotTemporarily(true)
 
-            // 3. Tap at the exact screen coordinates
             val gestureRunnable = Runnable {
                 val path = Path().apply {
                     moveTo(center.first, center.second)
+                    lineTo(center.first + 1f, center.second + 1f)
                 }
-                val stroke = GestureDescription.StrokeDescription(path, 0L, 120L)
+                val stroke = GestureDescription.StrokeDescription(path, 0L, 100L)
                 val gesture = GestureDescription.Builder()
                     .addStroke(stroke)
                     .build()
@@ -78,14 +76,13 @@ class RemoteClickAccessibilityService : AccessibilityService() {
                 dispatchGesture(gesture, null, null)
             }
             pendingGestureRunnable = gestureRunnable
-            mainHandler.postDelayed(gestureRunnable, 80L)
+            mainHandler.postDelayed(gestureRunnable, 100L)
 
-            // 4. Show the dot again after 250ms
             val restoreRunnable = Runnable {
-                FloatingDotService.instance?.setDotVisibleForTap(true)
+                FloatingDotService.instance?.detachDotTemporarily(false)
             }
             pendingRestoreRunnable = restoreRunnable
-            mainHandler.postDelayed(restoreRunnable, 250L)
+            mainHandler.postDelayed(restoreRunnable, 300L)
         }
     }
 }
