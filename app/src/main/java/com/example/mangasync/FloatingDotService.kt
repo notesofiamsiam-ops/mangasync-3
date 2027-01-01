@@ -366,17 +366,9 @@ class FloatingDotService : Service() {
         return Pair(centerX, centerY)
     }
 
-    fun setDotTouchable(touchable: Boolean) {
+        fun setDotVisibleForTap(visible: Boolean) {
         val view = dotView ?: return
-        val params = layoutParams ?: return
-        val wm = windowManager ?: return
         if (!view.isAttachedToWindow) return
-
-        if (touchable) {
-            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-        } else {
-            params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        }
-        wm.updateViewLayout(view, params)
+        view.visibility = if (visible) View.VISIBLE else View.GONE
     }
 }
