@@ -41,7 +41,7 @@ class RemoteClickAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // No event inspection needed; gestures are dispatched on demand
+        // No event inspection needed
     }
 
     override fun onInterrupt() {
@@ -63,15 +63,16 @@ class RemoteClickAccessibilityService : AccessibilityService() {
             pendingGestureRunnable?.let { mainHandler.removeCallbacks(it) }
             pendingRestoreRunnable?.let { mainHandler.removeCallbacks(it) }
 
-            // 1. Temporarily set FLAG_NOT_TOUCHABLE for 150ms
+            // 1. Make the floating dot completely pass-through for touches
             dotService.setDotTouchable(false)
 
-            // 2. Dispatch a 50ms tap gesture at the exact center (x, y) of the dot
+            // 2. Wait 90ms so Android WindowManager finishes updating the flag, then tap
             val gestureRunnable = Runnable {
                 val path = Path().apply {
                     moveTo(center.first, center.second)
+                    lineTo(center.first + 1f, center.second)
                 }
-                val stroke = GestureDescription.StrokeDescription(path, 0L, 50L)
+                val stroke = GestureDescription.StrokeDescription(path, 0L, 80L)
                 val gesture = GestureDescription.Builder()
                     .addStroke(stroke)
                     .build()
@@ -79,14 +80,14 @@ class RemoteClickAccessibilityService : AccessibilityService() {
                 dispatchGesture(gesture, null, null)
             }
             pendingGestureRunnable = gestureRunnable
-            mainHandler.postDelayed(gestureRunnable, 25L)
+            mainHandler.postDelayed(gestureRunnable, 90L)
 
-            // 3. Restore touchable state after 150ms
+            // 3. Restore touchable state after 250ms
             val restoreRunnable = Runnable {
                 FloatingDotService.instance?.setDotTouchable(true)
             }
             pendingRestoreRunnable = restoreRunnable
-            mainHandler.postDelayed(restoreRunnable, 150L)
+            mainHandler.postDelayed(restoreRunnable, 250L)
         }
     }
 }
